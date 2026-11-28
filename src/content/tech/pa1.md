@@ -100,15 +100,15 @@ tags: [PA, NEMU, C]
 
 
 
-# 必答题
+## 必答题
 
-## 程序是个状态机
+### 程序是个状态机
 
 [Ctrl+左键跳转到PA1.1 Q2.](#section1)
 
 
 
-## 理解基础设施
+### 理解基础设施
 
 - 花费时间为：$500\times90\% \times 30 \times 20 = 270000$，共75个小时。
 - 如果获取信息时间变为10s，那将节省37.5个小时
@@ -116,7 +116,7 @@ tags: [PA, NEMU, C]
 
 
 
-## RTFM（riscv32）
+### RTFM（riscv32）
 
 **指令格式**：指令共6种，并且均为32位长。
 
@@ -155,7 +155,7 @@ tags: [PA, NEMU, C]
 
 ![image-20260102063838406](/notes/pa1/image-20260102063838406.png)
 
-## shell命令
+### shell命令
 
 ```shell
 find $NEMU_HOME -regex '.*\.[c|h]' | xargs cat | wc -l # 统计行数
@@ -167,7 +167,7 @@ find $NEMU_HOME -regex '.*\.[c|h]' | xargs grep -v '^$' | wc -l # 统计非空�
 - make count指令在下，目前多了601行
 
 ```makefile
-## native.mk
+# native.mk
 count: 
 	@if [ -z "$(branch)" ]; then \
 		echo "Usage: make count branch=<branch_name>"; \
@@ -185,16 +185,16 @@ count:
 
 
 
-## RTFM（编译选项）
+### RTFM（编译选项）
 
 - -Wall开起了“绝大多数情况下都是错误”的警告集合（变量未初始化就使用、函数没有返回值、除0等等），这些警告是最基础也是最重要的一批。开启它能够在编译期就能够发现问题
 - -Werror意味着把warning直接当做error，没有解决waring就没办法成功编译。
 
 
 
-# PA1.1
+## PA1.1
 
-## Q1.尝试理解计算机如何计算
+### Q1.尝试理解计算机如何计算
 
 计算机通过一条条简单的指令，和寄存器、ALU等运算单元配合完成计算。
 
@@ -202,7 +202,7 @@ count:
 
 
 
-## Q2.从状态机视角理解程序运行<a id="section1"></a>
+### Q2.从状态机视角理解程序运行<a id="section1"></a>
 
 ```asm
 // PC: instruction    | // label: statement
@@ -220,11 +220,11 @@ count:
 
 
 
-## Q3.理解框架代码
+### Q3.理解框架代码
 
 
 
-## Q4.优美地退出
+### Q4.优美地退出
 
 `make run`后会执行`$(call git_commit, "run NEMU") $(NEMU_EXEC)`即
 
@@ -248,7 +248,7 @@ make: *** [/home/remain11/ics2025/nemu/scripts/native.mk:38: run] Error 1
 
 `state.c`中
 
-```plaintext
+```text
 int is_exit_status_bad() {
   int good = (nemu_state.state == NEMU_END && nemu_state.halt_ret == 0) ||
     (nemu_state.state == NEMU_QUIT);
@@ -267,7 +267,7 @@ static int cmd_q(char *args) {
 
 
 
-## Q5. 实现单步执行, 打印寄存器, 扫描内存
+### Q5. 实现单步执行, 打印寄存器, 扫描内存
 
 **单步执行**
 
@@ -358,11 +358,11 @@ word_t expr(char *e, bool *success) {
 
 
 
-# PA1.2
+## PA1.2
 
 
 
-## Q1.实现算术表达式的词法分析
+### Q1.实现算术表达式的词法分析
 
 为了处理超过`32`位的大整数，我们修改一下`Token`类，用`Union`存放动态指针。
 
@@ -467,7 +467,7 @@ static bool make_token(char *e) {
 }
 ```
 
-## Q2.实现算术表达式的递归求值
+### Q2.实现算术表达式的递归求值
 
 ```c
 // expr.c
@@ -635,7 +635,7 @@ static int cmd_p(char *args) {
 
 
 
-## Q3.实现带有负数的算术表达式的求值 (选做)
+### Q3.实现带有负数的算术表达式的求值 (选做)
 
 | 前      | 后        |
 | ------- | --------- |
@@ -709,7 +709,7 @@ static bool make_token(char *e) {
 
 ```
 
-##  Q4.实现表达式生成器
+### Q4.实现表达式生成器
 
 踩了亿些坑，主要是编译器除0，和前面`eval`函数没有实现好的原因。
 
@@ -861,11 +861,11 @@ static bool make_token(char *e) {
 
 
 
-# PA1.3
+## PA1.3
 
 
 
-## Q1.扩展表达式求值的功能
+### Q1.扩展表达式求值的功能
 
 **运算顺序**
 
@@ -1279,7 +1279,7 @@ word_t expr(char *e, bool *success, bool debug_flag) {
 
 
 
-## Q2.实现监视点池的管理
+### Q2.实现监视点池的管理
 
 - 我们在监视点节点中添加字符串指针和一个整数用于存储表达式和值。
 - 我们尽量把监视点节点的更新和变化都放在调用的函数里
@@ -1351,7 +1351,7 @@ bool free_wp(int wp_id) {
 
 
 
-## Q3.实现监视点
+### Q3.实现监视点
 
 ```c
 // watchpoint.c
@@ -1439,17 +1439,17 @@ static void trace_and_difftest(Decode *_this, vaddr_t dnpc) {
 
 
 
-## Q4.尝试通过目录定位关注的问题
+### Q4.尝试通过目录定位关注的问题
 
 selector（选择子）是从实模式到保护模式引入的概念，代码段寄存器的含义变为selector，存放了index、权限控制等信息。寻址时在描述符表中找到对应index的描述符，这样拿到基地址后再加上偏移值就能够得到物理地址。
 
 
 
-# 一些神秘发现（感到惊讶）
+## 一些神秘发现（感到惊讶）
 
 
 
-## scanf读入十六进制和十进制常量的差别
+### scanf读入十六进制和十进制常量的差别
 
 - 可以用`%x`读入`0x`开头的十六进制数字，而无法用`%lld`读入以`ll`结尾的`long long`类型的十进制常量（会在`ll`处阶段）
 - 并且常量以可以需要的类型来声明，可以不一定要加后缀。比如`998244353`是`int`类型，`9982443533`和`9982443533ll`都是`long long`类型
@@ -1472,7 +1472,7 @@ printf("%lld %lld\n", x, y);
 
 
 
-## 除以零的编译器行为
+### 除以零的编译器行为
 
 - 两个表达式在编译时都会发出警告（warning: division by zero）
 - 本来想的情况应该是都会`core dumped`，但是只有第一个会，而第二个会输出`111`
@@ -1509,7 +1509,7 @@ int main() {
 3. 虽然除数可能包含除以0（也是 UB），但 C++ 标准允许编译器假设**未定义行为不会发生**。
 4. 因此，编译器进行了一个激进的优化：它判定 `0 / X` 的结果就是 `0`，而不需要去计算 `X` 到底是多少，甚至不需要检查 `X` 是否合法。它直接把后面那一大串包含除以0的代码**优化掉了（Dead Code Elimination）**。
 
-## 编译器优化的边界条件
+### 编译器优化的边界条件
 
 - 本来想的情况应该是都会`core dumped`，但是只有第一个会，而第二个会输出
 
@@ -1536,7 +1536,7 @@ g++ -Wall -Wextra -Werror=div-by-zero -Wno-overflow test.cpp -o test
 
 
 
-## 移位运算警告
+### 移位运算警告
 
 位运算中可能触发三种警告。
 
@@ -1558,7 +1558,7 @@ test.cpp:11:23: warning: left shift of negative value [-Wshift-negative-value]
 
 
 
-## 逻辑运算符与比较运算符的类型强制转换
+### 逻辑运算符与比较运算符的类型强制转换
 
 使用逻辑运算符`&& || !`和比较运算符`> < >= <= == !=`时只会得到`int`类型的0或1。
 
@@ -1571,7 +1571,7 @@ printf("%u\n", !  - (0) > ( ~ 1u)); // 输出0
 
 
 
-# 参考
+## 参考
 
 [在 vscode 中配置 clangd 来进行南大 PA 实验](https://zhuanlan.zhihu.com/p/684571947)
 

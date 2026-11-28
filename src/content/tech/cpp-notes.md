@@ -2813,7 +2813,30 @@ void fun() {
 
 
 
+#### C++ `make_shared` 与智能指针内存机制
 
+1. 为什么优先用 `std::make_shared<T>()`？
+
+   - **性能更好**：只分配 **1 次**堆内存，将「控制块」和「对象」放在同一块连续内存中（`new` 需分配 2 次），提升缓存局部性。
+
+   - **异常安全**：在 C++17 前，避免 `func(shared_ptr<T>(new T), mayThrow())` 中因参数求值顺序导致裸指针泄漏。
+
+   - **代码简洁**：避免重复写类型名，杜绝裸 `new`。
+
+2. 必须退回 `shared_ptr<T>(new T())` 的 3 种情况
+   - **需要自定义删除器**：`make_shared` 不支持传入 custom deleter（如 `fclose`）。
+   - **构造函数非 `public`**：`make_shared` 作为外部模板函数无法访问 `private`/`protected` 构造。
+   - **超大对象 + 长生命周期 `weak_ptr`**：合并分配下，对象析构后内存无法单独释放，必须等所有 `weak_ptr` 销毁才整块回收，造成内存长期占用。
+
+3. 控制块（Control Block）与 `weak_ptr`
+
+   - **控制块内容**：强引用计数（`use_count`）、弱引用计数（`weak_count`）、**删除器**（释放业务对象）、**分配器**（申请/归还控制块自身内存，供 `allocate_shared` 内存池使用）。
+
+   - **`std::weak_ptr`（弱引用）**：只增减 `weak_count`，不延长对象生命周期；访问前必须调用 `.lock()` 安全升级为 `shared_ptr`；用于打破循环引用和实现缓存。
+
+   - **两阶段释放**：
+     1. `use_count == 0`：执行对象析构函数；若是 `new` 分配则**立即释放对象内存**，但**控制块保留**供 `weak_ptr` 检查状态。
+     2. `weak_count == 0`：释放**控制块**内存（若是 `make_shared`，此时整块内存才彻底释放）。
 
 
 
@@ -3118,7 +3141,64 @@ C++17 标准带来了 std::filesystem库, 提供了强大的工具来处理文�
 
 
 
+### decltype 与 decltype(auto)
 
+##### 1. 核心概念
+
+- **`decltype(e)`（C++11）**：在**编译期**推导出表达式 `e` 的精确类型，**不会实际执行**表达式（无运行时开销），且不需要初始化。
+- **`decltype(auto)`（C++14）**：固定语法组合。用 `auto` 充当右侧初始化/返回值表达式的占位符，用 `decltype` 的规则去推导它（等价于“套用 `decltype(表达式)` 规则的 `auto`”）。
+
+##### 2. `decltype(e)` 的四条核心推导规则
+
+假设 `int x = 10; int* p = &x; const int& cr = x;`：
+
+| **表达式形式**                  | **编译器判定逻辑**                              | **推导结果**   | **示例**                                                     |
+| ------------------------------- | ----------------------------------------------- | -------------- | ------------------------------------------------------------ |
+| **未加括号的标识符 / 成员访问** | 查“出身”：直接取声明类型（保留 `const` 和 `&`） | 声明类型 `T`   | `decltype(x)` $\rightarrow$ `int`  `decltype(cr)` $\rightarrow$ `const int&` |
+| **左值表达式（lvalue）**        | 看“能力”：可取地址 `&e`、可放等号左边赋值       | 左值引用 `T&`  | `decltype((x))` $\rightarrow$ `int&`  `decltype(*p)` $\rightarrow$ `int&`  `decltype(++x)` $\rightarrow$ `int&`  `decltype(x = 1)` $\rightarrow$ `int&` |
+| **纯右值表达式（prvalue）**     | 临时计算结果，不可取地址                        | 值类型 `T`     | `decltype(x + 1)` $\rightarrow$ `int`  `decltype((x + 1))` $\rightarrow$ `int`  `decltype(x++)` $\rightarrow$ `int` |
+| **将亡值表达式（xvalue）**      | 即将被移动的资源（如 `std::move`）              | 右值引用 `T&&` | `decltype(std::move(x))` $\rightarrow$ `int&&`               |
+
+> **记忆口诀**：
+>
+> - **无括号变量名**：看声明（写啥是啥）。
+> - **有括号或运算**：变成表达式，看值类别（能取地址 $\rightarrow$ `T&`；临时值 $\rightarrow$ `T`；`std::move` $\rightarrow$ `T&&`）。
+
+##### 3. `auto` vs `decltype(auto)` 对比
+
+| **特性**       | **普通 auto**                          | **decltype(auto)**                                  |
+| -------------- | -------------------------------------- | --------------------------------------------------- |
+| **推导规则**   | 按值传递语义（剥离引用与顶层 `const`） | 严格遵循 `decltype` 规则（完整保留 `const` 和引用） |
+| **修饰符组合** | 允许 `const auto&`、`auto*` 等         | **禁止添加任何修饰符**，只能单独写 `decltype(auto)` |
+| **括号敏感度** | 不敏感：`auto y = (x);` 仍为 `int`     | **极度敏感**：`decltype(auto) y = (x);` 变为 `int&` |
+| **典型用途**   | 日常变量声明、需要值拷贝的场景         | 泛型包装器中**完美转发函数返回值**                  |
+
+##### 4. 常见应用场景与避坑
+
+- **场景 1：获取复杂/匿名类型**（如 Lambda 比较器）
+
+  ```cpp
+  auto cmp = [](int a, int b) { return a > b; };
+  std::priority_queue<int, std::vector<int>, decltype(cmp)> pq(cmp);
+  ```
+
+- **场景 2：泛型函数完美转发返回值**
+
+  ```cpp
+  template <typename Container, typename Index>
+  decltype(auto) getElement(Container& c, Index i) {
+      return c[i]; // 若 c[i] 返回 int& 则转发 int&；若返回代理值对象（如 vector<bool>）则安全返回值
+  }
+  ```
+
+- **避坑：绝不给 `return` 局部变量套括号**
+
+  ```cpp
+  decltype(auto) badFunc() {
+      int local = 42;
+      return (local); // 致命错误！(local) 是左值表达式，推导为 int&，返回悬空引用
+  }
+  ```
 
 
 
