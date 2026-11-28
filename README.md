@@ -120,7 +120,11 @@ Enable-ScheduledTask  -TaskName remain11-homepage-notes-sync
 Start-ScheduledTask   -TaskName remain11-homepage-notes-sync
 ```
 
-运行日志在 `.sync\sync.log`，最近一次结果在 `.sync\status.json`（这两个文件不会提交到 Git）。
+运行日志在 `.sync\sync.log`，最近一次结果在 `.sync\status.json`（这两个文件不会提交到 Git）。日志是 UTF-8；在 PowerShell 5.1 里如果中文显示乱码，可以这样看：
+
+```powershell
+Get-Content .sync\sync.log -Encoding UTF8 -Tail 20
+```
 
 注意：
 
