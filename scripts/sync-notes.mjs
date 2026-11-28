@@ -126,11 +126,14 @@ function finish(code, status, message) {
   process.exit(code);
 }
 
+let ownsLock = false;
+
 function acquireLock() {
   try {
     const fd = fs.openSync(lockFile, 'wx');
     fs.writeFileSync(fd, String(process.pid));
     fs.closeSync(fd);
+    ownsLock = true;
   } catch (error) {
     if (error.code !== 'EEXIST') throw error;
     const age = Date.now() - fs.statSync(lockFile).mtimeMs;
@@ -144,11 +147,13 @@ function acquireLock() {
 }
 
 function releaseLock() {
+  if (!ownsLock) return;
   try {
     fs.rmSync(lockFile, { force: true });
   } catch {
     // ignore
   }
+  ownsLock = false;
 }
 
 process.on('exit', releaseLock);
