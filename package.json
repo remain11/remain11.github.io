@@ -7,7 +7,9 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "check": "astro check"
+    "check": "astro check",
+    "sync": "node scripts/sync-notes.mjs",
+    "sync:dry": "node scripts/sync-notes.mjs --dry-run"
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.5",

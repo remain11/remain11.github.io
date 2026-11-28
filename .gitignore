@@ -12,6 +12,8 @@ pnpm-debug.log*
 # environment
 .env
 .env.production
+# note sync runtime state
+.sync/
 # macOS
 .DS_Store
 # editor

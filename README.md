@@ -62,6 +62,72 @@ tags: [Linux, Shell]
 
 笔记中的图片放到 `public/notes/<文件名>/`，Markdown 里用 `/notes/<文件名>/图片.png` 引用。
 
+## 笔记自动同步
+
+站点里的技术笔记、算法模板和保研经验文章可以从本地 Markdown 自动同步，本地源目录默认是 `C:\Users\27667\program\markdown`。
+
+### 工作方式
+
+`scripts/sync-notes.mjs` 会：
+
+1. 按脚本里的 `NOTE_MAP` 找到「本地文件 → 站点文件」的对应关系；
+2. 保留站点文件原有 frontmatter（标题、摘要、日期、标签），正文以本地 Markdown 为准；
+3. 把正文标题降一级（`#` → `##`），适配页面自身的 `h1`，并去掉 `[TOC]` 行；
+4. 把本地相对路径图片复制到 `public/notes/<slug>/`，正文图片地址改写为 `/notes/<slug>/...`；
+5. 只有内容真的变化时才写盘；写完后先跑 `npm run build`，通过后自动 commit + push，GitHub Actions 再自动部署。
+
+同步范围：
+
+- 技术笔记：`cpp.md`、`Linux.md`、`md语法知识.md`、`class/生成式软件工程.md`、`class/pa/pa0~2.md`
+- 算法模板：`competitive programming/` 下的数据结构、图论、数学、算法知识、计算几何
+- 算竞经验：`competitive programming/remain11的机试准备经验分享.md`
+
+其他本地 Markdown 不会上传。
+
+### 手动运行
+
+```bash
+npm run sync        # 有变化时自动提交并推送
+npm run sync:dry    # 只查看哪些文件会变化，不写盘
+```
+
+同步脚本有 60 秒防抖：如果文件刚刚还在改，会等下一轮再同步。想立即执行可以加 `--force`：
+
+```bash
+npm run sync -- --force
+```
+
+### 定时同步
+
+在 Windows 上安装计划任务，默认每 5 分钟检查一次（登录时也会触发）：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-sync-task.ps1
+```
+
+修改间隔或卸载：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-sync-task.ps1 -IntervalMinutes 10
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-sync-task.ps1 -Uninstall
+```
+
+临时停用 / 恢复 / 立即执行：
+
+```powershell
+Disable-ScheduledTask -TaskName remain11-homepage-notes-sync
+Enable-ScheduledTask  -TaskName remain11-homepage-notes-sync
+Start-ScheduledTask   -TaskName remain11-homepage-notes-sync
+```
+
+运行日志在 `.sync\sync.log`，最近一次结果在 `.sync\status.json`（这两个文件不会提交到 Git）。
+
+注意：
+
+- 同步前要求 `src/content/` 和 `public/notes/` 没有未提交改动，避免覆盖手工修改；有冲突时脚本会停止并在日志里说明。
+- 新增笔记时，先在 `src/content/` 建好带 frontmatter 的站点文件，再在 `scripts/sync-notes.mjs` 的 `NOTE_MAP` 里加一行对应关系。
+- 本地笔记目录换了位置，可以设置环境变量 `NOTES_ROOT` 指向新目录。
+
 ## 算竞
 
 `/cp` 分为四块：
