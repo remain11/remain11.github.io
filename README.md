@@ -91,7 +91,7 @@ npm run sync        # 有变化时自动提交并推送
 npm run sync:dry    # 只查看哪些文件会变化，不写盘
 ```
 
-同步脚本有 60 秒防抖：如果文件刚刚还在改，会等下一轮再同步。想立即执行可以加 `--force`：
+同步脚本有 60 秒防抖：如果文件刚刚还在改，会等文件稳定后再继续（最多等 60 秒）。想跳过等待可以加 `--force`：
 
 ```bash
 npm run sync -- --force
@@ -99,18 +99,23 @@ npm run sync -- --force
 
 ### 定时同步
 
-在 Windows 上安装计划任务，默认每 5 分钟检查一次（登录时也会触发）：
+在 Windows 上安装计划任务，默认每天 23:00 检查一次；到点时电脑没开，会在下次登录后补跑：
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-sync-task.ps1
 ```
 
-修改间隔或卸载：
+修改时间或卸载：
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-sync-task.ps1 -IntervalMinutes 10
+# 改成每天中午 12:00
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-sync-task.ps1 -DailyAt "12:00"
+
+# 卸载
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-sync-task.ps1 -Uninstall
 ```
+
+如果确实需要更高频率，也可以临时用 `-IntervalMinutes 30`（每 30 分钟）。
 
 临时停用 / 恢复 / 立即执行：
 

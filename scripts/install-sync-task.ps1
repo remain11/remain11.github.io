@@ -1,6 +1,7 @@
 ﻿[CmdletBinding()]
 param(
-    [int]$IntervalMinutes = 5,
+    [string]$DailyAt = '23:00',
+    [int]$IntervalMinutes = 0,
     [switch]$Uninstall
 )
 
@@ -36,11 +37,34 @@ $action = New-ScheduledTaskAction `
     -Argument "`"$vbs`"" `
     -WorkingDirectory $repoRoot
 
-$triggerLogon = New-ScheduledTaskTrigger -AtLogOn -User $userId
-$triggerRepeat = New-ScheduledTaskTrigger `
-    -Once `
-    -At (Get-Date).AddMinutes(1) `
-    -RepetitionInterval (New-TimeSpan -Minutes $IntervalMinutes)
+if ($IntervalMinutes -gt 0) {
+    $trigger = New-ScheduledTaskTrigger `
+        -Once `
+        -At (Get-Date).AddMinutes(1) `
+        -RepetitionInterval (New-TimeSpan -Minutes $IntervalMinutes)
+    $scheduleText = "每 $IntervalMinutes 分钟"
+}
+else {
+    $parsed = [datetime]::MinValue
+    $parsedOk = [datetime]::TryParseExact(
+        $DailyAt,
+        'HH:mm',
+        [System.Globalization.CultureInfo]::InvariantCulture,
+        [System.Globalization.DateTimeStyles]::None,
+        [ref]$parsed
+    )
+    if (-not $parsedOk) {
+        throw "DailyAt 格式应为 HH:mm，例如 23:00"
+    }
+
+    $at = [datetime]::Today.Add($parsed.TimeOfDay)
+    if ($at -lt (Get-Date)) {
+        $at = $at.AddDays(1)
+    }
+
+    $trigger = New-ScheduledTaskTrigger -Daily -At $at
+    $scheduleText = "每天 $DailyAt"
+}
 
 $principal = New-ScheduledTaskPrincipal `
     -UserId $userId `
@@ -58,20 +82,20 @@ $settings.Hidden = $true
 Register-ScheduledTask `
     -TaskName $TaskName `
     -Action $action `
-    -Trigger @($triggerLogon, $triggerRepeat) `
+    -Trigger @($trigger) `
     -Principal $principal `
     -Settings $settings `
-    -Description "每 $IntervalMinutes 分钟检查本地 Markdown 笔记，有变化时自动 commit + push 到 remain11.github.io" `
+    -Description "$scheduleText 检查本地 Markdown 笔记，有变化时自动 commit + push 到 remain11.github.io" `
     -Force | Out-Null
 
 $task = Get-ScheduledTask -TaskName $TaskName
 Write-Host "已安装计划任务：$TaskName"
 Write-Host "运行用户：$userId"
-Write-Host "检查间隔：每 $IntervalMinutes 分钟（登录时也会触发一次）"
+Write-Host "检查频率：$scheduleText（到点没开机则下次登录后补跑）"
 Write-Host "日志文件：$repoRoot\.sync\sync.log"
 Write-Host ''
 Write-Host '可用的管理命令：'
 Write-Host "  Start-ScheduledTask -TaskName $TaskName"
 Write-Host "  Disable-ScheduledTask -TaskName $TaskName"
 Write-Host "  .\scripts\install-sync-task.ps1 -Uninstall"
-Write-Host "  .\scripts\install-sync-task.ps1 -IntervalMinutes 10"
+Write-Host '  .\scripts\install-sync-task.ps1 -DailyAt "12:00"'

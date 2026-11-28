@@ -205,6 +205,10 @@ function normalizeRelative(file) {
   return path.relative(repoRoot, file).split(path.sep).join('/');
 }
 
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 function isRemote(url) {
   return /^(?:[a-z][a-z0-9+.-]*:|\/\/|#|\/)/i.test(url);
 }
@@ -342,7 +346,7 @@ function pushIfAhead() {
   return true;
 }
 
-function main() {
+async function main() {
   initLog();
   acquireLock();
   ensureNotesRoot();
@@ -415,12 +419,13 @@ function main() {
   const newest = pendingMtimes.length ? Math.max(...pendingMtimes) : 0;
   const ageSeconds = (Date.now() - newest) / 1000;
   if (!force && !dryRun && ageSeconds < minAgeSeconds) {
+    const waitSeconds = Math.ceil(minAgeSeconds - ageSeconds);
     log(
       `检测到变化，但文件 ${Math.ceil(
         ageSeconds
-      )} 秒前还在修改（防抖 ${minAgeSeconds}s），下次再同步`
+      )} 秒前刚修改，等待 ${waitSeconds} 秒确认写完后再继续…`
     );
-    finish(0, 'deferred', 'edits are too recent');
+    await sleep(waitSeconds * 1000);
   }
 
   if (dryRun) {
@@ -493,14 +498,16 @@ const isDirectRun =
   path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 
 if (isDirectRun) {
-  try {
-    main();
-  } catch (error) {
-    log(`同步异常：${error.stack || error.message}`);
-    finish(1, 'failed', error.message);
-  } finally {
-    releaseLock();
-  }
+  (async () => {
+    try {
+      await main();
+    } catch (error) {
+      log(`同步异常：${error.stack || error.message}`);
+      finish(1, 'failed', error.message);
+    } finally {
+      releaseLock();
+    }
+  })();
 }
 
 export { transformMarkdown, splitFrontmatter, normalizeDoc };
